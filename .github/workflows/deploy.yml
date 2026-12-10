@@ -26,18 +26,22 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Configure wrangler
+      - name: Apply D1 migrations
         run: |
-          cp wrangler.jsonc.example wrangler.jsonc
-          sed -i "s/00000000-0000-0000-0000-000000000000/${{ secrets.D1_DATABASE_ID }}/" wrangler.jsonc
+          : "${D1_DATABASE_ID:?D1_DATABASE_ID secret is not set}"
+          npx cf d1 migrations apply "$D1_DATABASE_ID" --dir migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+          CF_SEND_TELEMETRY: "false"
 
       - name: Deploy
-        uses: cloudflare/wrangler-action@v4
-        with:
-          apiToken: ${{ secrets.CF_API_TOKEN }}
-          preCommands: npx wrangler d1 migrations apply hoshi-mi --remote
-          secrets: |
-            API_TOKEN
-          command: deploy --minify
+        run: |
+          : "${D1_DATABASE_ID:?D1_DATABASE_ID secret is not set}"
+          jq -n --arg token "$API_TOKEN" '{API_TOKEN: $token}' > "$RUNNER_TEMP/secrets.json"
+          npx cf deploy --no-provision --secrets-file "$RUNNER_TEMP/secrets.json"
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
           API_TOKEN: ${{ secrets.API_TOKEN }}
+          CF_SEND_TELEMETRY: "false"

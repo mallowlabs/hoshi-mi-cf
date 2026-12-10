@@ -95,20 +95,20 @@ Requires Node.js (see `.node-version`) and a Cloudflare account.
 
 ```console
 $ npm install
-$ cp wrangler.jsonc.example wrangler.jsonc
-$ npx wrangler login
-$ npx wrangler d1 create hoshi-mi
+$ npx cf auth login
+$ npx cf d1 create --name hoshi-mi
 ```
 
-`wrangler.jsonc` is gitignored — it holds your D1 `database_id`, which is specific to your Cloudflare
-account, so it's kept out of the repo. Paste the resulting `database_id` from the previous command into
-`wrangler.jsonc`, then apply the schema locally:
+The D1 database ID is specific to your Cloudflare account, so it's kept out of the repo:
+`cloudflare.config.ts` reads it from the `D1_DATABASE_ID` environment variable. When the variable is
+unset (local development and tests), a fixed placeholder ID is used for the local simulation. Apply the
+schema locally with that placeholder:
 
 ```console
-$ npx wrangler d1 migrations apply hoshi-mi --local
+$ npx cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local
 ```
 
-Set a local API token for `wrangler dev` (this file is gitignored):
+Set a local API token for `cf dev` (this file is gitignored):
 
 ```console
 $ echo 'API_TOKEN = "dev-token"' > .dev.vars
@@ -118,23 +118,27 @@ $ npm run dev
 ```console
 $ curl -X POST -H 'Authorization: Bearer dev-token' \
     -d 'number=42' -d 'mode=gauge' \
-    http://localhost:8787/api/myapp/web/requests
+    http://localhost:5173/api/myapp/web/requests
 ```
 
 ## Deployment
 
+Use the database ID printed by `cf d1 create`:
+
 ```console
-$ npx wrangler d1 migrations apply hoshi-mi --remote
-$ npx wrangler secret put API_TOKEN
-$ npm run deploy
+$ export D1_DATABASE_ID=<database id>
+$ npx cf d1 migrations apply "$D1_DATABASE_ID"
+$ npm run deploy -- --secrets-file <JSON or .env file containing API_TOKEN>
 ```
 
-CI (`.github/workflows/ci.yml`) runs lint and tests on every push; it copies `wrangler.jsonc.example` to
-`wrangler.jsonc` first, since the placeholder `database_id` is fine for local/test D1. Deployment
-(`.github/workflows/deploy.yml`) is a manual `workflow_dispatch` that does the same but substitutes the
-placeholder `database_id` with a `D1_DATABASE_ID` repository variable before deploying, using
-`cloudflare/wrangler-action` with a `CF_API_TOKEN` repository secret. Set both under the repo's
-Settings → Secrets and variables → Actions before running the workflow.
+`npm run deploy` runs `cf deploy --no-provision`, so it fails instead of creating a new database when
+the ID is wrong.
+
+CI (`.github/workflows/ci.yml`) runs lint and tests on every push; the placeholder ID is fine for
+local/test D1. Deployment (`.github/workflows/deploy.yml`) is a manual `workflow_dispatch` that applies
+D1 migrations and deploys with `cf`, using the `D1_DATABASE_ID`, `API_TOKEN` and `CF_API_TOKEN`
+repository secrets. Set them under the repo's Settings → Secrets and variables → Actions before running
+the workflow.
 
 ## Free tier notes
 
@@ -153,7 +157,7 @@ Trigger plus roll-up tables; the schema supports adding those later without migr
 ## Development
 
 ```console
-$ npm run dev       # start a local dev server (wrangler dev)
+$ npm run dev       # start a local dev server (cf dev)
 $ npm test           # run the test suite (vitest + @cloudflare/vitest-pool-workers)
 $ npm run lint        # check formatting and lint rules (biome)
 $ npm run lint:fix    # auto-fix formatting and lint issues

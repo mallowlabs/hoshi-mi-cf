@@ -22,9 +22,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Configure wrangler
-        run: cp wrangler.jsonc.example wrangler.jsonc
-
       - name: Run linter
         run: npm run lint
 

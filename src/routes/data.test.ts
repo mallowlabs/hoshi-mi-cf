@@ -3,11 +3,20 @@ import {
   env,
   waitOnExecutionContext,
 } from 'cloudflare:test';
-import { exports } from 'cloudflare:workers';
+import type { TimeRangeKey } from '../aggregate';
+import app from '../index';
+import type { DataPoint, GraphRow } from '../types';
+
+type SeriesResponse = {
+  t: TimeRangeKey | null;
+  graph: Pick<GraphRow, 'service' | 'section' | 'graph' | 'color'>;
+  range: { from: number; to: number };
+  points: DataPoint[];
+};
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
   const ctx = createExecutionContext();
-  const response = await exports.default.fetch(
+  const response = await app.fetch(
     new Request(`https://example.com${path}`, init),
     env,
     ctx,
@@ -41,7 +50,7 @@ describe('GET /data/:service/:section/:graph', () => {
     const res = await request('/data/svc/web/series');
     expect(res.status).toBe(200);
     expect(res.headers.get('Cache-Control')).toBe('public, max-age=300');
-    const json = await res.json();
+    const json = await res.json<SeriesResponse>();
     expect(json.t).toBe('d');
     expect(json.graph).toMatchObject({
       service: 'svc',
@@ -58,7 +67,7 @@ describe('GET /data/:service/:section/:graph', () => {
   it('falls back to "d" for an invalid t value', async () => {
     await authedPost('/api/svc/web/series-invalid-t', { number: '1' });
     const res = await request('/data/svc/web/series-invalid-t?t=bogus');
-    const json = await res.json();
+    const json = await res.json<SeriesResponse>();
     expect(json.t).toBe('d');
   });
 
@@ -76,7 +85,7 @@ describe('GET /data/:service/:section/:graph', () => {
     const res = await request(
       `/data/svc/web/series-custom?from=${from}&to=${to}`,
     );
-    const json = await res.json();
+    const json = await res.json<SeriesResponse>();
     expect(json.t).toBeNull();
     expect(json.range).toEqual({ from, to });
   });
@@ -86,7 +95,7 @@ describe('GET /data/:service/:section/:graph', () => {
     const res = await request(
       '/data/svc/web/series-bad-range?t=h&from=200&to=100',
     );
-    const json = await res.json();
+    const json = await res.json<SeriesResponse>();
     expect(json.t).toBe('h');
   });
 });

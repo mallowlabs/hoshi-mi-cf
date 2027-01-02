@@ -3,11 +3,11 @@ import {
   env,
   waitOnExecutionContext,
 } from 'cloudflare:test';
-import { exports } from 'cloudflare:workers';
+import app from '../index';
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
   const ctx = createExecutionContext();
-  const response = await exports.default.fetch(
+  const response = await app.fetch(
     new Request(`https://example.com${path}`, init),
     env,
     ctx,
@@ -54,7 +54,7 @@ describe('POST /api/:service/:section/:graph', () => {
       number: '3',
       mode: 'count',
     });
-    const json = await res.json();
+    const json = await res.json<{ data: { number: number } }>();
     expect(json.data.number).toBe(8);
   });
 

@@ -134,7 +134,7 @@ $ npm run deploy -- --secrets-file <JSON or .env file containing API_TOKEN>
 `npm run deploy` runs `cf deploy --no-provision`, so it fails instead of creating a new database when
 the ID is wrong.
 
-CI (`.github/workflows/ci.yml`) runs lint and tests on every push; the placeholder ID is fine for
+CI (`.github/workflows/ci.yml`) runs type check, lint and tests on every push; the placeholder ID is fine for
 local/test D1. Deployment (`.github/workflows/deploy.yml`) is a manual `workflow_dispatch` that applies
 D1 migrations and deploys with `cf`, using the `D1_DATABASE_ID`, `API_TOKEN` and `CF_API_TOKEN`
 repository secrets. Set them under the repo's Settings → Secrets and variables → Actions before running
@@ -159,6 +159,7 @@ Trigger plus roll-up tables; the schema supports adding those later without migr
 ```console
 $ npm run dev       # start a local dev server (cf dev)
 $ npm test           # run the test suite (vitest + @cloudflare/vitest-pool-workers)
+$ npm run typecheck   # type check (tsc)
 $ npm run lint        # check formatting and lint rules (biome)
 $ npm run lint:fix    # auto-fix formatting and lint issues
 ```
